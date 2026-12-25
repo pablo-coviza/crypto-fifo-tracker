@@ -6,6 +6,8 @@ It is a small tool for one person: a command you run (or a scheduled job) and a 
 
 ![The dashboard, on the invented data of the demo](docs/img/dashboard.png)
 
+**Live demo:** https://pablo-coviza.github.io/crypto-fifo-tracker/ (invented data).
+
 > Not financial or tax advice. The FIFO here is the mechanical calculation. What you declare is between you and your tax adviser.
 
 ## Try it in a minute
