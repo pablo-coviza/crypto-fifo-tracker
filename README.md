@@ -82,7 +82,7 @@ To add a token, put its CoinGecko id in `evm_tokens` or `solana_tokens` and, if 
 2. Permissions: tick only "Query Funds" (under Funds) and "Query ledger entries" (under Data). Nothing about orders, deposits or withdrawals.
 3. Put the key and the secret in the environment variables `KRAKEN_API_KEY` and `KRAKEN_API_SECRET`. Never in the config, never in the code.
 
-Without a key, export your ledger from Kraken as CSV (the ledger export, not the trades one) and put the files in `data/kraken/`. The API is the better source: it returns the whole history and today's balances, while a CSV only covers the range you exported and its balances are those of its last row. The report says so when it runs on a CSV.
+Without a key, export your ledger from Kraken as CSV (profile icon > Documents > Create Export > Ledgers, not Trades) and put the files in `data/kraken/`. The API is the better source: it returns the whole history and today's balances, while a CSV only covers the range you exported and its balances are those of its last row. The report says so when it runs on a CSV.
 
 ## Data sources
 

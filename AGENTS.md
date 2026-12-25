@@ -56,6 +56,8 @@ The tests must pass, the demo must run with no network, the `grep` must print no
 - Kraken `Ledgers` returns 50 entries per call, most recent first.
 - Action versions pinned in `.github/workflows/` were the latest tags on this date: checkout v7.0.1, setup-python v7.1.0, upload-pages-artifact v5.0.1, deploy-pages v5.0.1. Both workflows pass actionlint 1.7.12.
 - The tests pass on Python 3.12 and 3.13.
+- `ci.yml` runs green on GitHub, demo deploy to GitHub Pages included (checked 2026-12-25).
+- Kraken ledger CSV export: profile icon > Documents > Create Export > Ledgers, format CSV (Kraken Support, checked 2026-12-25).
 
 ## Known follow-ups
 
@@ -63,5 +65,4 @@ The tests must pass, the demo must run with no network, the `grep` must print no
 
 ## Unverified
 
-- The two workflows have not run on GitHub yet: they were only linted.
-- The exact path of the ledger CSV export in Kraken's current interface.
+- `daily.yml` has not run on GitHub yet: it was only linted.
