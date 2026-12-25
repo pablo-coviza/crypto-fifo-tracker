@@ -1,0 +1,10 @@
+name = "crypto-fifo-tracker-trigger"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GH_REPO = "your-user/your-private-copy"
+
+# 06:45 UTC every day. Cron Triggers are always in UTC.
+[triggers]
+crons = ["45 6 * * *"]

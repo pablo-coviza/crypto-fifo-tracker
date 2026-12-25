@@ -1,0 +1,58 @@
+{
+  "evm": [
+    {
+      "symbol": "ETH",
+      "units": "0.02",
+      "where": "Hot wallet (arbitrum-one)",
+      "group": "ETH",
+      "coingecko": "ethereum"
+    },
+    {
+      "symbol": "USDC",
+      "units": "40",
+      "where": "Hot wallet (arbitrum-one)",
+      "group": "STABLE",
+      "coingecko": "usd-coin"
+    },
+    {
+      "symbol": "ETH",
+      "units": "0.0002",
+      "where": "Hot wallet (base)",
+      "group": "ETH",
+      "coingecko": "ethereum"
+    }
+  ],
+  "solana": [
+    {
+      "symbol": "SOL",
+      "units": "1.495",
+      "where": "Solana wallet (solana)",
+      "group": "SOL",
+      "coingecko": "solana"
+    },
+    {
+      "symbol": "JITOSOL",
+      "units": "0.41",
+      "where": "Solana wallet (solana)",
+      "group": "SOL",
+      "coingecko": "jito-staked-sol",
+      "note": "liquid staking"
+    },
+    {
+      "symbol": "USDC",
+      "units": "25",
+      "where": "Solana wallet (solana)",
+      "group": "STABLE",
+      "coingecko": "usd-coin"
+    }
+  ],
+  "bitcoin": [
+    {
+      "symbol": "BTC",
+      "units": "0.02",
+      "where": "Hardware wallet (bitcoin)",
+      "group": "BTC",
+      "coingecko": "bitcoin"
+    }
+  ]
+}

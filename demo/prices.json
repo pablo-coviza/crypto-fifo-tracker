@@ -1,0 +1,15 @@
+{
+  "as_of": "2026-12-01T07:00:00+00:00",
+  "source": "Demo prices (invented)",
+  "prices_eur": {
+    "bitcoin": 70000,
+    "ethereum": 2450,
+    "solana": 134,
+    "chainlink": 14.2,
+    "aave": 180,
+    "dogecoin": 0.11,
+    "usd-coin": 0.92,
+    "tether": 0.92,
+    "jito-staked-sol": 162
+  }
+}

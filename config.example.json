@@ -1,0 +1,53 @@
+{
+  "tax_timezone": "Europe/Madrid",
+  "targets": {
+    "BTC": {"block": "core", "weight": 50},
+    "ETH": {"block": "core", "weight": 25},
+    "SOL": {"block": "core", "weight": 15},
+    "LINK": {"block": "satellite", "weight": 5},
+    "AAVE": {"block": "satellite", "weight": 5}
+  },
+  "band_pp": 5,
+  "assets": {
+    "BTC": {"coingecko": "bitcoin", "kraken": ["XXBT", "XBT", "BTC"]},
+    "ETH": {"coingecko": "ethereum", "kraken": ["XETH", "ETH"]},
+    "SOL": {"coingecko": "solana", "kraken": ["SOL"]},
+    "LINK": {"coingecko": "chainlink", "kraken": ["LINK"]},
+    "AAVE": {"coingecko": "aave", "kraken": ["AAVE"]},
+    "DOGE": {"coingecko": "dogecoin", "kraken": ["XXDG", "XDG", "DOGE"]},
+    "EUR": {"fiat": true, "kraken": ["ZEUR", "EUR"]}
+  },
+  "groups": {
+    "WBTC": "BTC",
+    "CBBTC": "BTC",
+    "WETH": "ETH",
+    "JITOSOL": "SOL",
+    "USDC": "STABLE",
+    "USDT": "STABLE",
+    "EUR": "EUR",
+    "DOGE": "OTHER"
+  },
+  "wallets": {
+    "evm": [{"name": "Hot wallet", "address": ""}],
+    "solana": [{"name": "Solana wallet", "address": ""}],
+    "bitcoin": [{"name": "Hardware wallet", "address": ""}]
+  },
+  "evm_networks": {
+    "ethereum": {"rpc": "https://ethereum-rpc.publicnode.com", "native": "ethereum", "native_symbol": "ETH"},
+    "arbitrum-one": {"rpc": "https://arbitrum-one-rpc.publicnode.com", "native": "ethereum", "native_symbol": "ETH"},
+    "base": {"rpc": "https://base-rpc.publicnode.com", "native": "ethereum", "native_symbol": "ETH"},
+    "polygon-pos": {"rpc": "https://polygon-bor-rpc.publicnode.com", "native": "polygon-ecosystem-token", "native_symbol": "POL"}
+  },
+  "evm_tokens": ["wrapped-bitcoin", "coinbase-wrapped-btc", "weth", "usd-coin", "tether", "aave", "chainlink"],
+  "solana_tokens": ["usd-coin", "tether", "jito-staked-sol"],
+  "solana_rpc": "https://api.mainnet-beta.solana.com",
+  "bitcoin_api": "https://blockstream.info/api",
+  "kraken_csv_dir": "data/kraken",
+  "dust_eur": 0.5,
+  "tradingview_symbols": {
+    "BTC": "KRAKEN:BTCEUR",
+    "ETH": "KRAKEN:ETHEUR",
+    "SOL": "KRAKEN:SOLEUR",
+    "ETH/BTC": "KRAKEN:ETHXBT"
+  }
+}

@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crypto FIFO Tracker</title>
+<!--__FONTS__-->
+<style>
+/* Layout: one 1100px column, summary at the top, detail below; numbers in tabular mono. */
+:root {
+  --bg: #f9f9f7; --surface: #fcfcfb; --fg: #0b0b0b; --fg2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --accent: #2a78d6;
+  --good: #0ca30c; --warn: #c98500; --bad: #d03b3b;
+  --s-btc: #eb6834; --s-eth: #2a78d6; --s-sol: #1baf7a; --s-1: #eda100; --s-2: #e87ba4; --s-3: #8b6fd6; --s-4: #2aa9b8; --s-other: #898781;
+  --display: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d0d0d; --surface: #1a1a19; --fg: #f0efec; --fg2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --accent: #3987e5;
+  --good: #0ca30c; --warn: #fab219; --bad: #e66767;
+  --s-btc: #d95926; --s-eth: #3987e5; --s-sol: #199e70; --s-1: #c98500; --s-2: #d55181; --s-3: #7a5fd0; --s-4: #2496a4; --s-other: #898781;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0d0d0d; --surface: #1a1a19; --fg: #f0efec; --fg2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --accent: #3987e5;
+  --good: #0ca30c; --warn: #fab219; --bad: #e66767;
+  --s-btc: #d95926; --s-eth: #3987e5; --s-sol: #199e70; --s-1: #c98500; --s-2: #d55181; --s-3: #7a5fd0; --s-4: #2496a4; --s-other: #898781;
+  color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--display); font-size: 15px; line-height: 1.45;
+  padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+[hidden] { display: none !important; }
+/* minmax(0, 1fr): without it the FIFO table, which does not wrap, widens the column and the page overflows a phone screen */
+main { max-width: 1100px; margin: 0 auto; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg2); margin: 0 0 12px; }
+.meta { color: var(--fg2); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.banner { border: 1px solid var(--warn); border-left-width: 4px; background: var(--surface); border-radius: 6px; padding: 10px 14px; font-size: 13.5px; color: var(--fg2); }
+.banner.demo { border-color: var(--accent); }
+.banner b { color: var(--fg); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--grid); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+.kpi .l { font-size: 12px; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi .v { font-size: clamp(19px, 5.2vw, 26px); font-weight: 500; margin-top: 4px; white-space: nowrap; }
+.kpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.kpi .vars { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; font-size: 13px; color: var(--fg2); }
+.kpi .vars > span { white-space: nowrap; }   /* a figure never breaks between its sign and its amount */
+.kpi .vars b { font-weight: 500; }
+.pos { color: var(--good); } .neg { color: var(--bad); }
+.ns { display: grid; gap: 8px; }
+.nsbar { display: flex; height: 18px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--grid); position: relative; }
+.nsbar span { height: 100%; }
+.nsbar .core { background: var(--accent); } .nsbar .sat { background: var(--s-1); } .nsbar .out { background: var(--s-other); }
+.nsleg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--fg2); }
+.nsleg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+/* the grid belongs to .weights and not to each row: columns are as wide as the longest name and value,
+   and every bar starts and ends at the same place */
+.weights { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 10px 12px; align-items: center; }
+.wrow { display: contents; }
+.wrow .name { font-weight: 500; white-space: nowrap; }
+.wrow .name i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.track { position: relative; height: 14px; background: var(--grid); border-radius: 4px; }
+.track .fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; }
+.track .tgt { position: absolute; top: -4px; width: 2px; height: 22px; background: var(--fg); opacity: .7; }
+.wrow .vals { font-size: 13px; color: var(--fg2); text-align: right; white-space: nowrap; }
+.wrow .vals b { color: var(--fg); font-weight: 500; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--grid); color: var(--fg2); margin-left: 6px; vertical-align: 1px; }
+.pill.alert { border-color: var(--bad); color: var(--bad); }
+.meta .pill { margin-left: 0; font-size: 12px; }
+.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* separate and not collapse: with collapse the sticky first column loses its border while scrolling */
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13.5px; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { font-weight: 500; color: var(--fg2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--bg); box-shadow: 1px 0 0 var(--grid); }
+td.dim { color: var(--muted); }
+.hint, .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.site { background: var(--surface); border: 1px solid var(--grid); border-radius: 6px; padding: 12px 14px; min-width: 0; }
+.site h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.site ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.site li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.site li .num { white-space: nowrap; flex-shrink: 0; }   /* a long name wraps the name, never the figure */
+.site li small { color: var(--muted); }
+.chart { background: var(--surface); border: 1px solid var(--grid); border-radius: 6px; padding: 12px; position: relative; }
+/* pan-y: a horizontal finger moves along the chart and a vertical one keeps scrolling the page */
+.chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 4px; transform: translate(-50%, -130%); white-space: nowrap; display: none; }
+.tv, .tvlinks { display: grid; gap: 12px; }
+.tvgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.tvlink { display: flex; justify-content: space-between; background: var(--surface); border: 1px solid var(--grid); border-radius: 6px; padding: 12px 14px; color: var(--fg); text-decoration: none; }
+.tvlink span { color: var(--accent); font-size: 13px; }
+.warnings { margin: 0; padding-left: 18px; color: var(--fg2); font-size: 13.5px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.foot { color: var(--muted); font-size: 12px; border-top: 1px solid var(--grid); padding-top: 12px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 12px; }
+  .kpi.hero { grid-column: 1 / -1; }
+  .kpi.hero .v { font-size: 30px; }
+  .weights { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; }
+  .wrow .vals { grid-column: 1 / -1; text-align: left; margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) { .track .fill { transition: width .4s ease; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Crypto FIFO Tracker</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <section class="banner demo" id="demo" hidden><b>Demo data.</b> The holdings, prices and history on this page are invented. Run the tracker with your own config to see yours.</section>
+
+  <section class="banner" id="failed" hidden></section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section>
+    <h2>Core and satellite</h2>
+    <div class="ns">
+      <div class="nsbar" id="nsbar"></div>
+      <div class="nsleg" id="nsleg"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Actual weights vs target</h2>
+    <div class="weights" id="weights"></div>
+  </section>
+
+  <section>
+    <h2>Cost and unrealized gain (FIFO)</h2>
+    <div class="tablewrap" id="fifo-wrap"><table id="fifo"></table></div>
+    <p class="hint" id="fifo-hint" hidden>Swipe the table to see the other columns.</p>
+  </section>
+
+  <section id="realized-sec" hidden>
+    <h2>Closed sales: realized result</h2>
+    <div class="sites" id="realized"></div>
+  </section>
+
+  <section>
+    <h2>Where everything is</h2>
+    <div class="sites" id="sites"></div>
+  </section>
+
+  <section>
+    <h2>Total value over time</h2>
+    <div class="chart" id="hist"><div class="tip" id="tip"></div></div>
+  </section>
+
+  <section>
+    <h2>Charts (TradingView, free version)</h2>
+    <div class="tvgrid"><!--__TRADINGVIEW__--></div>
+  </section>
+
+  <section id="warnings-sec" hidden>
+    <h2>Warnings</h2>
+    <ul class="warnings" id="warnings"></ul>
+  </section>
+
+  <p class="foot">Read-only: nothing on this page buys, sells or moves funds. Not financial or tax advice. FIFO is computed on the Kraken ledger; lots with no known cost are flagged separately. The realized result is that of sales for EUR, fees included, grouped by tax year in the <span id="tax-tz">Europe/Madrid</span> time zone.</p>
+</main>
+
+<script>
+const R = /*__REPORT__*/null;
+const H = /*__HISTORY__*/null;
+const LOCALE = "en-GB";
+const NA = "n/a";
+const nf = (min, max) => new Intl.NumberFormat(LOCALE, {minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: "always"});
+const fEur = new Intl.NumberFormat(LOCALE, {style: "currency", currency: "EUR", maximumFractionDigits: 2, useGrouping: "always"});
+const eur = n => fEur.format(n);
+const pct = (n, d = 1) => (n == null ? NA : nf(d, d).format(n) + "%");
+const sg = n => (n > 0 ? "+" : "");
+const tone = n => (n > 0 ? "pos" : n < 0 ? "neg" : "");
+const pp = n => (n == null ? "" : sg(n) + nf(1, 1).format(n) + " pp");
+const units = n => (n == null ? NA : nf(0, 8).format(n));
+// Texts that come from the report (warnings, names) may carry a network error with HTML symbols in it
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const shortDate = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
+const longDate = d => (d ? shortDate(d) + "/" + d.slice(0, 4) : "");
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const groups = Object.entries(R.groups);
+
+// Colours: the three majors keep theirs, every other asset with a target takes the next one of the palette,
+// and whatever has no target (stablecoins, cash, other) is grey.
+const colorOf = (() => {
+  const fixed = {BTC: "var(--s-btc)", ETH: "var(--s-eth)", SOL: "var(--s-sol)"};
+  const palette = ["var(--s-1)", "var(--s-2)", "var(--s-3)", "var(--s-4)"];
+  const given = {};
+  let next = 0;
+  groups.forEach(([name, g]) => {
+    if (fixed[name]) given[name] = fixed[name];
+    else if (g.target != null) given[name] = palette[next++ % palette.length];
+  });
+  return g => given[g] || "var(--s-other)";
+})();
+
+document.getElementById("tax-tz").textContent = R.tax_timezone || "Europe/Madrid";
+if (R.demo) document.getElementById("demo").hidden = false;
+
+// Header: when the data was generated, in the local time of the device, and how long ago. It is worked out
+// when the page opens, so if one day there is no update the page itself says so.
+(function () {
+  const gen = new Date(String(R.generated || "").replace(/T(\d\d:\d\d)(Z|[+-]\d\d:\d\d)$/, "T$1:00$2"));
+  const ok = !isNaN(gen.getTime());
+  const hours = ok ? (Date.now() - gen.getTime()) / 36e5 : null;
+  const when = ok ? gen.toLocaleString(LOCALE, {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"}) : esc(R.date);
+  const ago = hours == null || R.demo ? "" : hours < 1 ? "less than 1 h ago" : hours < 48 ? Math.round(hours) + " h ago" : Math.round(hours / 24) + " days ago";
+  const stale = hours != null && hours > 26;   // generated once a day: more than 26 h means a day without an update
+  document.getElementById("meta").innerHTML =
+    `<span>Data from <b>${when}</b></span>` +
+    (ago ? `<span class="pill${stale ? " alert" : ""}">${ago}${stale ? ": not updated today" : ""}</span>` : "") +
+    `<span>Prices: ${esc(String(R.price_source || "").split(",")[0])}</span><span>Kraken: ${esc(R.kraken_source)}</span>`;
+})();
+
+// Sources that did not answer today
+(function () {
+  const failed = R.failed_sources || [];
+  if (!failed.length) return;
+  const name = c => esc(c.where) + (c.symbol ? " · " + esc(c.symbol) : "");
+  const withBalance = failed.filter(c => c.positions > 0);
+  const b = document.getElementById("failed");
+  b.hidden = false;
+  b.innerHTML = `<b>Incomplete data.</b> No answer today from ${failed.map(name).join(", ")}. ` +
+    (withBalance.length
+      ? `The last known balance is kept: ${withBalance.map(c => `${name(c)}, from ${shortDate(c.since)}`).join("; ")}.`
+      : `There was no known balance there.`);
+})();
+
+// KPIs
+const unrealized = groups.reduce((a, [, g]) => a + ((g.fifo && g.fifo.unrealized_eur) || 0), 0);
+const knownCost = groups.reduce((a, [, g]) => a + ((g.fifo && g.fifo.total_cost_eur) || 0), 0);
+const RZ = R.realized || {};
+const years = Object.keys(RZ).sort().reverse();
+const withSales = years.filter(y => Object.keys(RZ[y].by_asset || {}).length);
+const realizedTotal = years.reduce((a, k) => a + (RZ[k].total_eur || 0), 0);
+const kp = document.getElementById("kpis");
+const kpi = (l, v, s, cls, extra) => { const d = el("div", "kpi" + (extra ? " " + extra : "")); d.innerHTML = `<div class="l">${l}</div><div class="v num ${cls || ""}">${v}</div>${s || ""}`; kp.appendChild(d); };
+const sub = t => `<div class="s">${t}</div>`;
+const V = R.change || {};
+const delta = (label, v, withEur) => v
+  ? `<span title="against ${longDate(v.date)}">${label} <b class="num ${tone(v.pct)}">${sg(v.pct)}${pct(v.pct)}</b>${withEur ? ` <span class="num">(${sg(v.eur)}${eur(v.eur)})</span>` : ""}</span>`
+  : `<span>${label} <b class="num">${NA}</b></span>`;
+kpi("Total value", eur(R.total_eur), `<div class="vars">${delta("Yesterday", V["1"], true)}${delta("7 d", V["7"])}${delta("30 d", V["30"])}</div>`, "", "hero");
+kpi("Cost of current holdings", eur(knownCost), sub("lots with a known cost only"));
+kpi("Unrealized gain", sg(unrealized) + eur(unrealized), sub(knownCost ? pct(unrealized / knownCost * 100) + " over cost" : ""), tone(unrealized));
+kpi("Realized result", sg(realizedTotal) + eur(realizedTotal), sub(withSales.length ? "closed sales" : "no sales"), tone(realizedTotal));
+kpi("Fees paid", eur(R.total_fees_eur), sub(R.total_invested_eur ? pct(R.total_fees_eur / R.total_invested_eur * 100, 2) + " of the amount invested" : ""));
+
+// Core / satellite
+const bar = document.getElementById("nsbar");
+[["core", R.core_pct], ["sat", R.satellite_pct], ["out", R.outside_pct]].forEach(([c, v]) => { if (v > 0) { const s = el("span", c); s.style.width = v + "%"; bar.appendChild(s); } });
+const tgt = el("span", "tgt"); tgt.style.cssText = `position:absolute;left:${R.core_target_pct}%;top:-3px;width:2px;height:24px;background:var(--fg)`; bar.appendChild(tgt);
+document.getElementById("nsleg").innerHTML =
+  `<span><i style="background:var(--accent)"></i>Core ${pct(R.core_pct)} (target ${pct(R.core_target_pct, 0)})</span>` +
+  `<span><i style="background:var(--s-1)"></i>Satellite ${pct(R.satellite_pct)}</span>` +
+  `<span><i style="background:var(--s-other)"></i>Outside targets (stablecoins, cash, other) ${pct(R.outside_pct)}</span>` +
+  `<span>| mark = core target</span>`;
+
+// Weights
+const W = document.getElementById("weights");
+const maxW = Math.max(100, ...groups.map(([, g]) => g.weight));
+groups.forEach(([name, g]) => {
+  if (!g.target && !g.value_eur) return;   // no target (or target 0) and no balance: nothing to show
+  const row = el("div", "wrow");
+  const alert = g.alert ? `<span class="pill alert">out of band</span>` : (g.target == null ? `<span class="pill">no target</span>` : "");
+  row.innerHTML = `<div class="name"><i style="background:${colorOf(name)}"></i>${esc(name)}</div>
+    <div class="track"><div class="fill" style="width:${(g.weight / maxW * 100).toFixed(2)}%;background:${colorOf(name)}"></div>${g.target != null ? `<div class="tgt" style="left:${(g.target / maxW * 100).toFixed(2)}%"></div>` : ""}</div>
+    <div class="vals num"><b>${pct(g.weight)}</b>${g.target != null ? ` / target ${pct(g.target, 0)} ${pp(g.deviation_pp)}` : ""}${alert}</div>`;
+  W.appendChild(row);
+});
+
+// FIFO table: only what is still held, with what matters in the first columns (a phone shows three)
+const T = document.getElementById("fifo");
+T.innerHTML = `<thead><tr><th>Asset</th><th>Value</th><th>Unrealized gain</th><th>Average cost</th><th>Price</th><th>Units</th><th>Fees</th><th>No known cost</th></tr></thead>`;
+const tb = el("tbody");
+groups.forEach(([name, g]) => {
+  const f = g.fifo;
+  if (!f || !(g.value_eur > 0 || f.units > 0)) return;   // closed positions are shown below, under sales
+  const pl = f.unrealized_eur;
+  const tr = el("tr");
+  tr.innerHTML = `<td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${colorOf(name)};margin-right:6px"></i>${esc(name)}</td>
+    <td class="num">${eur(g.value_eur)}</td>
+    <td class="num ${pl == null ? "dim" : tone(pl)}">${pl == null ? NA : sg(pl) + eur(pl) + " (" + pct(f.unrealized_pct) + ")"}</td>
+    <td class="num">${f.average_cost_eur != null ? eur(f.average_cost_eur) : NA}</td>
+    <td class="num">${g.price_eur != null ? eur(g.price_eur) : NA}</td>
+    <td class="num">${units(g.units)}</td>
+    <td class="num">${eur(f.fees_eur)}${f.fees_pct != null ? ` <small>(${pct(f.fees_pct, 2)})</small>` : ""}</td>
+    <td class="num ${f.unknown_cost_units ? "" : "dim"}">${f.unknown_cost_units ? units(f.unknown_cost_units) + " " + esc(name) : "0"}</td>`;
+  tb.appendChild(tr);
+});
+T.appendChild(tb);
+const hintSwipe = () => { const w = document.getElementById("fifo-wrap"); document.getElementById("fifo-hint").hidden = w.scrollWidth <= w.clientWidth + 2; };
+hintSwipe();
+window.addEventListener("resize", hintSwipe);
+
+// Closed sales: realized result per tax year
+if (years.length) {
+  document.getElementById("realized-sec").hidden = false;
+  document.getElementById("realized").innerHTML = years.map(y => {
+    const b = RZ[y], review = b.review || [], n = b.unvalued_swaps || 0;
+    const rows = Object.entries(b.by_asset || {}).sort(([x], [z]) => x.localeCompare(z)).map(([asset, v]) =>
+      `<li><span>${esc(asset)}${review.includes(asset) ? " <small>review: includes units with no known cost</small>" : ""}</span><span class="num ${tone(v)}">${sg(v)}${eur(v)}</span></li>`).join("");
+    const note = n ? `<p class="note">${n === 1 ? "1 crypto-to-crypto swap" : n + " crypto-to-crypto swaps"} in ${esc(y)} ${n === 1 ? "has" : "have"} no EUR value: ${n === 1 ? "it is" : "they are"} not in this figure.</p>` : "";
+    return `<div class="site"><h3>Tax year ${esc(y)} <span class="num ${tone(b.total_eur)}" style="float:right;font-weight:500">${sg(b.total_eur)}${eur(b.total_eur)}</span></h3><ul>${rows || "<li><span>No sales for EUR</span></li>"}</ul>${note}</div>`;
+  }).join("");
+}
+
+// Places
+const S = document.getElementById("sites");
+const byPlace = {};
+R.positions.forEach(p => { const k = p.where.split(" (")[0]; (byPlace[k] = byPlace[k] || []).push(p); });
+Object.entries(byPlace).forEach(([place, ps]) => {
+  const total = ps.reduce((a, p) => a + (p.value_eur || 0), 0);
+  const d = el("div", "site");
+  d.innerHTML = `<h3>${esc(place)} <span class="num" style="float:right;font-weight:500">${eur(total)}</span></h3><ul>` +
+    ps.map(p => `<li><span>${esc(p.symbol)} <small>${p.where.includes("(") ? esc(p.where.split("(")[1].replace(")", "")) : ""}${p.note ? " · " + esc(p.note) : ""}</small></span><span class="num">${units(p.units)} · ${p.value_eur != null ? eur(p.value_eur) : "no price"}</span></li>`).join("") + "</ul>";
+  S.appendChild(d);
+});
+if (R.dust && R.dust.length) {
+  const d = el("div", "site");
+  d.innerHTML = `<h3>Dust (too small to count)</h3><ul>` + R.dust.map(p => `<li><span>${esc(p.symbol)} <small>${esc(p.where)}</small></span><span class="num">${eur(p.value_eur)}</span></li>`).join("") + "</ul>";
+  S.appendChild(d);
+}
+
+// History: drawn at the real width of the box (1 unit = 1 px), so the labels read the same on a phone
+(function () {
+  const box = document.getElementById("hist");
+  const tip = document.getElementById("tip");
+  const rows = (H || []).map(r => ({date: r.date, day: Date.parse(r.date + "T00:00:00Z") / 864e5, total: +r.total_eur}))
+    .filter(r => !isNaN(r.day) && !isNaN(r.total)).sort((a, b) => a.day - b.day);
+  if (!rows.length) { box.appendChild(el("p", "", "No history yet.")); return; }
+  const ns = "http://www.w3.org/2000/svg";
+  const mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const last = rows.length - 1;
+  let svg = null, width = 0;
+
+  function paint() {
+    const Wd = Math.max(260, Math.floor(box.clientWidth) - 24);   // 12 px of padding on each side
+    if (Wd === width) return;
+    width = Wd;
+    const Hd = Wd < 520 ? 200 : 240, ml = 64, mr = 14, mt = 14, mb = 26;
+    if (svg) svg.remove();
+    tip.style.display = "none";
+    svg = mk("svg", {viewBox: `0 0 ${Wd} ${Hd}`, role: "img", "aria-label": "Total value over time, in EUR"});
+    const vals = rows.map(r => r.total);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo === hi) { lo = lo * 0.9; hi = hi * 1.1; }
+    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    const d0 = rows[0].day, d1 = rows[last].day;
+    // the X axis goes by date, not by position: a day without data leaves its gap instead of joining its neighbours
+    const x = r => ml + (d1 === d0 ? (Wd - ml - mr) / 2 : (r.day - d0) / (d1 - d0) * (Wd - ml - mr));
+    const y = v => mt + (Hd - mt - mb) * (1 - (v - lo) / (hi - lo));
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4, yy = y(v);
+      svg.appendChild(mk("line", {x1: ml, x2: Wd - mr, y1: yy, y2: yy, stroke: "var(--grid)", "stroke-width": 1}));
+      const t = mk("text", {x: ml - 8, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)", "font-family": "var(--mono)"});
+      t.textContent = "€" + nf(0, 0).format(Math.round(v)); svg.appendChild(t);
+    }
+    const path = rows.map((r, i) => (i ? "L" : "M") + x(r).toFixed(1) + " " + y(r.total).toFixed(1)).join(" ");
+    if (rows.length > 1) {
+      svg.appendChild(mk("path", {d: path + ` L${x(rows[last]).toFixed(1)} ${(Hd - mb).toFixed(1)} L${x(rows[0]).toFixed(1)} ${(Hd - mb).toFixed(1)} Z`, fill: "var(--accent)", opacity: .12}));
+      svg.appendChild(mk("path", {d: path, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-linejoin": "round"}));
+    }
+    svg.appendChild(mk("circle", {cx: x(rows[last]), cy: y(rows[last].total), r: 4, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2}));
+    // dates: the first, the last and as many in between as fit without overlapping
+    const gap = 58, xLast = x(rows[last]);
+    const howMany = Math.max(2, Math.floor((Wd - ml - mr) / 110) + 1);
+    const marks = new Set([0, last]);
+    for (let k = 1; k < howMany - 1; k++) marks.add(Math.round(k * last / (howMany - 1)));
+    let xPrev = -Infinity;
+    [...marks].sort((a, b) => a - b).forEach(i => {
+      const xi = x(rows[i]);
+      if (i !== last && (xi - xPrev < gap || xLast - xi < gap)) return;
+      const t = mk("text", {x: xi, y: Hd - 8, "text-anchor": i === 0 ? "start" : i === last ? "end" : "middle", "font-size": 11, fill: "var(--muted)", "font-family": "var(--mono)"});
+      t.textContent = shortDate(rows[i].date); svg.appendChild(t);
+      xPrev = xi;
+    });
+    const cross = mk("line", {y1: mt, y2: Hd - mb, stroke: "var(--axis)", "stroke-width": 1, opacity: 0});
+    const dot = mk("circle", {r: 4, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2, opacity: 0});
+    svg.appendChild(cross); svg.appendChild(dot);
+    box.appendChild(svg);
+    const show = ev => {
+      const bb = svg.getBoundingClientRect(), scale = bb.width / Wd;
+      const px = (ev.clientX - bb.left) / scale;
+      let i = 0; for (let k = 1; k < rows.length; k++) if (Math.abs(x(rows[k]) - px) < Math.abs(x(rows[i]) - px)) i = k;
+      const xi = x(rows[i]), yi = y(rows[i].total);
+      cross.setAttribute("x1", xi); cross.setAttribute("x2", xi); cross.setAttribute("opacity", 1);
+      dot.setAttribute("cx", xi); dot.setAttribute("cy", yi); dot.setAttribute("opacity", 1);
+      tip.textContent = longDate(rows[i].date) + " · " + eur(rows[i].total);
+      tip.style.display = "block";
+      // an <svg> has no offsetLeft or offsetTop: its position inside the box comes from the two rectangles
+      const frame = box.getBoundingClientRect();
+      const left = bb.left - frame.left - box.clientLeft + xi * scale;
+      const half = tip.offsetWidth / 2;   // the label never leaves the box on either side
+      tip.style.left = Math.min(Math.max(left, half + 4), box.clientWidth - half - 4) + "px";
+      tip.style.top = (bb.top - frame.top - box.clientTop + yi * scale) + "px";
+    };
+    const hide = () => { cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); tip.style.display = "none"; };
+    svg.addEventListener("pointermove", show);
+    svg.addEventListener("pointerdown", show);
+    // with a mouse it hides on leaving; with a finger the last value touched stays
+    svg.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") hide(); });
+  }
+  paint();
+  if (window.ResizeObserver) new ResizeObserver(paint).observe(box); else window.addEventListener("resize", paint);
+})();
+
+// Warnings
+if (R.warnings && R.warnings.length) {
+  document.getElementById("warnings-sec").hidden = false;
+  document.getElementById("warnings").innerHTML = R.warnings.map(w => `<li>${esc(w)}</li>`).join("");
+}
+</script>
+</body>
+</html>
